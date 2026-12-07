@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.api.routes import router
+from src.api.cron import router as cron_router
 
 app = FastAPI(
     title="Dev Insights API",
@@ -19,3 +20,4 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(cron_router)

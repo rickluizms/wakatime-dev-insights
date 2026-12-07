@@ -7,17 +7,20 @@ import os
 # Adiciona o diretório atual ao path para garantir que imports locais funcionem
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from core.config import API_TOKEN, RUN_SCHEDULED, setup_logger
+from core.config import WAKATIME_OAUTH_TOKEN, RUN_SCHEDULED, setup_logger
 from src.orchestrator.orchestrator import WakaTimeOrchestrator
 
 logger = setup_logger(__name__)
 
 def main():
-    if not API_TOKEN:
-        logger.error("WAKATIME_API_TOKEN não definido")
-        return
+    if not WAKATIME_OAUTH_TOKEN:
+        logger.error("WAKATIME_OAUTH_TOKEN não definido")
+        raise SystemExit(1)
+    if WAKATIME_OAUTH_TOKEN.startswith("waka_sec_"):
+        logger.error("WAKATIME_OAUTH_TOKEN contém um App Secret; configure o token de acesso de https://wakatime.com/oauth")
+        raise SystemExit(1)
     
-    orchestrator = WakaTimeOrchestrator(api_token=API_TOKEN)
+    orchestrator = WakaTimeOrchestrator(access_token=WAKATIME_OAUTH_TOKEN)
     
     if RUN_SCHEDULED:
         orchestrator.run_scheduled()

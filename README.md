@@ -74,7 +74,7 @@ backend/
 - **Python** 3.10+
 - **uv** — gerenciador de pacotes ([instalação](https://docs.astral.sh/uv/getting-started/installation/))
 - **PostgreSQL** acessível (local ou via Docker)
-- **Token da API do WakaTime** — obtido em [wakatime.com/settings/api-key](https://wakatime.com/settings/api-key)
+- **Token OAuth pessoal do WakaTime** — obtido em [wakatime.com/oauth](https://wakatime.com/oauth)
 
 ---
 
@@ -98,7 +98,7 @@ cp .env.example .env
 ```env
 DB_PASSWORD=sua_senha_do_postgres
 DATABASE_URL=postgresql://usuario:senha@host:5432/dev_insights
-WAKATIME_API_TOKEN=seu_token_wakatime
+WAKATIME_OAUTH_TOKEN=seu_token_oauth_wakatime
 API_KEY_READONLY=your_secure_api_key_here
 RUN_SCHEDULED=true
 ```
@@ -107,7 +107,7 @@ RUN_SCHEDULED=true
 |---|---|
 | `DB_PASSWORD` | Senha do banco PostgreSQL |
 | `DATABASE_URL` | String de conexão completa do PostgreSQL |
-| `WAKATIME_API_TOKEN` | Token de autenticação da API do WakaTime |
+| `WAKATIME_OAUTH_TOKEN` | Token OAuth pessoal do WakaTime para leitura dos resumos |
 | `API_KEY_READONLY` | Chave de segurança para endpoints protegidos (readonly) |
 | `PREVIOUS_DAYS` | Acréscimo de dias anteriores para as estatísticas totais |
 | `PREVIOUS_HOURS` | Acréscimo de horas anteriores para as estatísticas totais |
@@ -120,7 +120,11 @@ RUN_SCHEDULED=true
 | `DEVELOPER_MAIL` | E-mail de destino do desenvolvedor |
 | `RUN_SCHEDULED` | `true` = executa em loop agendado · `false` = executa uma única vez |
 
-### 3. Instalar dependências
+### 3. Configurar o token OAuth
+
+O orquestrador consulta apenas a sua própria conta. Gere o token OAuth pessoal em [wakatime.com/oauth](https://wakatime.com/oauth), coloque-o em `WAKATIME_OAUTH_TOKEN` no `.env` e remova a antiga variável `WAKATIME_API_TOKEN`. Copie o **access token** (`waka_tok_...`), não o **App Secret** (`waka_sec_...`) exibido no cadastro de aplicativos. A chave de API da WakaTime agora é destinada aos plugins que enviam atividade; ela não autentica as consultas de resumos deste projeto. Mantenha o `.env` fora do controle de versão e reinicie o orquestrador após trocar o token. O acesso à API REST deste projeto continua usando `API_KEY_READONLY`.
+
+### 4. Instalar dependências
 
 ```bash
 uv sync
@@ -173,6 +177,18 @@ docker compose logs -f
 # Parar os serviços
 docker compose down
 ```
+
+---
+
+## ☁️ Deploy na Vercel
+
+A Vercel publica `app.py` como FastAPI e chama `GET /internal/cron/daily` diariamente pelo cron definido em `vercel.json`: `15 6 * * *` (06:15 UTC, 03:15 em São Paulo). No plano Hobby, a execução pode acontecer em qualquer momento da hora programada. O agendador em loop de `main.py` é apenas para execução local ou Docker.
+
+1. Configure na Vercel, no ambiente **Production**, `DATABASE_URL`, `WAKATIME_OAUTH_TOKEN`, `API_KEY_READONLY` e `CRON_SECRET`. Gere um `CRON_SECRET` aleatório com pelo menos 16 caracteres. Se quiser enviar os insights por e-mail, configure também `ENABLE_EMAIL_INSIGHTS=true`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `DEVELOPER_NAME` e `DEVELOPER_MAIL`. Use `ENABLE_EMAIL_INSIGHTS=false` caso contrário.
+2. Faça o deploy do repositório na Vercel com a raiz do projeto como Root Directory. O projeto usa Python 3.12 na Vercel. Não envie o `.env` ao Git ou ao deploy.
+3. Confira o cron e seus logs em **Schedules → Cron Jobs** depois do deploy de produção. O endpoint exige `Authorization: Bearer <CRON_SECRET>`; a Vercel envia esse header automaticamente.
+
+O banco deve estar acessível da Vercel. A gravação do resumo substitui os dados da mesma data quando o cron é repetido; o envio de e-mail pode se repetir em uma execução manual ou duplicada.
 
 ---
 
@@ -262,10 +278,10 @@ curl -H "X-API-Key: your_secure_api_key_here" http://localhost:8000/summaries
 
 ### `core/api.py` — Cliente WakaTime
 
-Gerencia autenticação via HTTP Basic Auth e fornece métodos para consultar a API:
+Envia o token OAuth pessoal como `Authorization: Bearer` e fornece métodos para consultar a API:
 
 ```python
-with WakaTimeAPI(api_token="seu_token") as api:
+with WakaTimeAPI(access_token="seu_token_oauth") as api:
     summary = api.get_summaries_for_date("2026-01-15")
     week = api.get_week_summaries()
     month = api.get_month_summaries()

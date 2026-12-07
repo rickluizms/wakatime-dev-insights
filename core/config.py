@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # ── GLOBAL ────────────────────────────────────────────────────────
-API_TOKEN = os.getenv("WAKATIME_API_TOKEN", "")
+WAKATIME_OAUTH_TOKEN = os.getenv("WAKATIME_OAUTH_TOKEN", "")
 EXECUTION_TIME = os.getenv("EXECUTION_TIME", "03:15")
 RUN_SCHEDULED = os.getenv("RUN_SCHEDULED", "false").lower() == "true"
 
@@ -32,13 +32,9 @@ def setup_logger(name: str) -> logging.Logger:
     if not logger.handlers:
         logger.setLevel(logging.INFO)
         formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
-        
-        file_handler = logging.FileHandler("orchestrator.log")
-        file_handler.setFormatter(formatter)
-        
+
         stream_handler = logging.StreamHandler()
         stream_handler.setFormatter(formatter)
-        
-        logger.addHandler(file_handler)
+
         logger.addHandler(stream_handler)
     return logger

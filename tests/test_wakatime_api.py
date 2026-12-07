@@ -5,12 +5,34 @@ from core.models import WakaTimeSummariesResponse
 
 def test_api_initialization():
     api = WakaTimeAPI("test-token")
-    assert api.api_token == "test-token"
-    assert api._session.auth is not None
+    assert api.access_token == "test-token"
+    assert api._session.auth is None
+    assert api._session.headers["Authorization"] == "Bearer test-token"
+    assert api.BASE_URL == "https://api.wakatime.com/api/v1"
+
+
+def test_api_reads_only_oauth_environment_variable(monkeypatch):
+    monkeypatch.setenv("WAKATIME_OAUTH_TOKEN", "oauth-token")
+    monkeypatch.setenv("WAKATIME_API_TOKEN", "old-api-key")
+    with WakaTimeAPI() as api:
+        assert api._session.headers["Authorization"] == "Bearer oauth-token"
+
+
+def test_api_requires_oauth_token(monkeypatch):
+    monkeypatch.delenv("WAKATIME_OAUTH_TOKEN", raising=False)
+    monkeypatch.setenv("WAKATIME_API_TOKEN", "old-api-key")
+    with pytest.raises(WakaTimeAPIError, match="WAKATIME_OAUTH_TOKEN"):
+        WakaTimeAPI()
+
+
+def test_api_rejects_app_secret():
+    with pytest.raises(WakaTimeAPIError, match="App Secret"):
+        WakaTimeAPI("waka_sec_example")
+
 
 def test_api_context_manager():
     with WakaTimeAPI("test-token") as api:
-        assert api.api_token == "test-token"
+        assert api.access_token == "test-token"
     # Sessão deve estar fechada (Mock interno do requests não fecha estritamente a porta de socket
     # mas o método close() do requests.Session() é invocado)
 

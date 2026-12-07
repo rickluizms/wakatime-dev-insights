@@ -16,8 +16,8 @@ logger = setup_logger(__name__)
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
 
 class WakaTimeOrchestrator:
-    def __init__(self, api_token: str):
-        self.api_token = api_token
+    def __init__(self, access_token: str):
+        self.access_token = access_token
         self.repo = WakaTimeRepository()
         self.email = EmailSender(templates_dir=str(TEMPLATES_DIR))
     
@@ -28,7 +28,7 @@ class WakaTimeOrchestrator:
         logger.info(f"Iniciando extração para {target_date}")
         
         try:
-            with WakaTimeAPI(self.api_token) as api:
+            with WakaTimeAPI(self.access_token) as api:
                 summary = api.get_summaries_for_date(target_date)
             
             self.repo.save_summary(summary)

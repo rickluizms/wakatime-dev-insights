@@ -8,7 +8,6 @@ from typing import List, Optional, Union
 from pydantic import ValidationError
 
 import requests
-from requests.auth import HTTPBasicAuth
 
 from core.models import WakaTimeSummariesResponse, DailySummary
 
@@ -26,32 +25,36 @@ class WakaTimeAPI:
     Projetado para ser utilizado por um orquestrador em execuções cronológicas.
     
     Exemplo de uso:
-        api = WakaTimeAPI(api_token="seu_token")
+        api = WakaTimeAPI(access_token="seu_token_oauth")
         summaries = api.get_summaries(start="2026-01-01", end="2026-01-15")
     """
     
-    BASE_URL = "https://wakatime.com/api/v1"
+    BASE_URL = "https://api.wakatime.com/api/v1"
     
-    def __init__(self, api_token: Optional[str] = None):
+    def __init__(self, access_token: Optional[str] = None):
         """
         Inicializa o cliente da API do WakaTime.
         
         Args:
-            api_token: Token de API do WakaTime. Se não fornecido,
-                      tenta obter da variável de ambiente WAKATIME_API_TOKEN.
+            access_token: Token OAuth do WakaTime. Se não fornecido,
+                          tenta obter da variável de ambiente WAKATIME_OAUTH_TOKEN.
         """
-        self.api_token = api_token or os.getenv("WAKATIME_API_TOKEN")
+        self.access_token = access_token or os.getenv("WAKATIME_OAUTH_TOKEN")
         
-        if not self.api_token:
+        if not self.access_token:
             raise WakaTimeAPIError(
-                "Token de API não fornecido. Passe como argumento ou "
-                "defina a variável de ambiente WAKATIME_API_TOKEN."
+                "Token OAuth não fornecido. Passe como argumento ou "
+                "defina a variável de ambiente WAKATIME_OAUTH_TOKEN."
+            )
+        if self.access_token.startswith("waka_sec_"):
+            raise WakaTimeAPIError(
+                "WAKATIME_OAUTH_TOKEN contém um App Secret. Use o token de acesso "
+                "pessoal obtido em https://wakatime.com/oauth."
             )
         
         self._session = requests.Session()
-        self._session.auth = HTTPBasicAuth(self.api_token, "")
         self._session.headers.update({
-            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.access_token}",
             "Accept": "application/json"
         })
     
@@ -80,7 +83,7 @@ class WakaTimeAPI:
             response.raise_for_status()
             return response.json()
         except requests.exceptions.HTTPError as e:
-            status_code = e.response.status_code if e.response else "N/A"
+            status_code = e.response.status_code if e.response is not None else "N/A"
             raise WakaTimeAPIError(
                 f"Erro HTTP {status_code} ao acessar {endpoint}: {e}"
             )
