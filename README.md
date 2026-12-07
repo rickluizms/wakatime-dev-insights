@@ -189,6 +189,7 @@ A Vercel publica `app.py` como FastAPI e chama `GET /internal/cron/daily` diaria
 3. Confira o cron e seus logs em **Schedules → Cron Jobs** depois do deploy de produção. O endpoint exige `Authorization: Bearer <CRON_SECRET>`; a Vercel envia esse header automaticamente.
 
 O banco deve estar acessível da Vercel. A gravação do resumo substitui os dados da mesma data quando o cron é repetido; o envio de e-mail pode se repetir em uma execução manual ou duplicada.
+Se o SMTP falhar na Vercel, configure `ENABLE_EMAIL_INSIGHTS=false` até usar um provedor de e-mail compatível e confira os logs da execução.
 
 ---
 

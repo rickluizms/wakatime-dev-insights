@@ -38,7 +38,8 @@ class WakaTimeOrchestrator:
 
             # Envia email de insights (se ativado)
             if ENABLE_EMAIL_INSIGHTS:
-                self._send_insights_email(summary)
+                if not self._send_insights_email(summary):
+                    return False
             else:
                 logger.info("Envio de email de insights desativado via configuração.")
 
@@ -51,7 +52,7 @@ class WakaTimeOrchestrator:
             logger.error(f"Erro inesperado: {e}")
             return False
     
-    def _send_insights_email(self, summary: DailySummary) -> None:
+    def _send_insights_email(self, summary: DailySummary) -> bool:
         """Envia email com o resumo de insights para o desenvolvedor."""
         try:
             total_hours = f"{summary.grand_total.total_seconds / 3600:.1f}"
@@ -78,9 +79,11 @@ class WakaTimeOrchestrator:
                 logger.info(f"Email de insights enviado para {DEVELOPER_MAIL}")
             else:
                 logger.warning("Falha ao enviar email de insights")
+            return success
 
         except Exception as e:
             logger.error(f"Erro ao preparar email de insights: {e}")
+            return False
 
     @staticmethod
     def _build_stat_table(items: Optional[List] = None) -> str:

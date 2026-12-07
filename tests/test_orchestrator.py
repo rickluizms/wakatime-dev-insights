@@ -59,6 +59,21 @@ def test_extract_and_save_api_error(mocker):
     # Garante que repo saving NÃO FOI CHAMADO
     mock_repo_instance.save_summary.assert_not_called()
 
+
+def test_extract_and_save_reports_email_failure(mocker):
+    mock_api = mocker.patch("src.orchestrator.orchestrator.WakaTimeAPI")
+    mock_summary = mocker.MagicMock()
+    mock_summary.grand_total.total_seconds = 3600
+    mock_api.return_value.__enter__.return_value.get_summaries_for_date.return_value = mock_summary
+    mock_repo = mocker.patch("src.orchestrator.orchestrator.WakaTimeRepository")
+    mock_email = mocker.patch("src.orchestrator.orchestrator.EmailSender")
+    mock_email.return_value.send_template.return_value = False
+    mocker.patch("src.orchestrator.orchestrator.ENABLE_EMAIL_INSIGHTS", True)
+
+    orchestrator = WakaTimeOrchestrator("fake-token")
+    assert orchestrator.extract_and_save(datetime.date(2026, 2, 27)) is False
+    mock_repo.return_value.save_summary.assert_called_once_with(mock_summary)
+
 def test_backfill(mocker):
     # Precisamos mockar o WakaTimeRepository para evitar inicialização da DB real/SQLite
     mock_repo = mocker.patch("src.orchestrator.orchestrator.WakaTimeRepository")
